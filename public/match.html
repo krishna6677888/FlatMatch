@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlatMatch – My Matches</title><link rel="stylesheet" href="style.css"></head><body>
+<div id="nav"></div>
+<div class="wrap" style="max-width:820px;margin-top:26px">
+ <div class="card" style="margin-bottom:16px">
+  <h3 style="margin:0 0 6px;color:var(--mar)">Your profile</h3><div id="me" class="sub">Loading…</div>
+  <b style="font-size:14px">Must match:</b><br>
+  <label class="pill"><input type="checkbox" value="smoke" checked> Smoking</label>
+  <label class="pill"><input type="checkbox" value="drink"> Drinking</label>
+  <label class="pill"><input type="checkbox" value="diet"> Food</label>
+ </div>
+ <div id="banner"></div><div id="list"></div>
+</div>
+<footer>FlatMatch · Transdisciplinary Project, VGU Jaipur</footer>
+<script src="nav.js"></script>
+<script>
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+var N={smoke:"Smoking",drink:"Drinking",diet:"Food",age:"Age",job:"Job",field:"Field"},all=[],st={flat:null,left:[]};
+try{st=JSON.parse(localStorage.getItem("fm_state"))||st}catch(e){}
+function save(){try{localStorage.setItem("fm_state",JSON.stringify(st))}catch(e){}}
+function key(x){return x.name+"|"+x.job+"|"+x.field+"|"+x.age}
+async function fetchMatches(){
+ var t=localStorage.getItem("fm_token");
+ if(!t){$("me").innerHTML='You are not logged in. <a href="login.html">Log in or sign up</a>';return}
+ var must=[].slice.call(document.querySelectorAll("input:checked")).map(function(i){return i.value}).join(",");
+ try{var r=await fetch("/api/match?must="+must,{headers:{Authorization:"Bearer "+t}});var d=await r.json()}
+ catch(e){return toast("Cannot reach the server. Is node server.js running?","err")}
+ if(r.status===401){localStorage.removeItem("fm_token");location.href="login.html";return}
+ if(!r.ok){$("me").innerHTML=esc(d.error)+' — <a href="login.html">go to My Profile</a>';return}
+ var m=d.me;$("me").innerHTML="<b>"+esc(m.name)+"</b><br>"+[m.drink,m.smoke,m.diet,m.age,m.job,m.field].map(function(v){return '<span class="chip">'+esc(v)+"</span>"}).join("");
+ all=d.matches;draw()}
+function draw(){
+ var left=st.left.slice(),list=all.filter(function(x){return key(x)!==st.flat&&left.indexOf(key(x))<0}),B=$("banner");
+ if(st.flat){var f=all.filter(function(x){return key(x)===st.flat})[0];
+  B.innerHTML='<div class="banner">✅ Your flatmate: <b>'+esc(f?f.name:st.flat.split("|")[0])+'</b> &nbsp; <button class="btn sm" id="qr">Flatmate left? Quick Replace</button></div>';
+  $("qr").onclick=function(){st.left.push(st.flat);st.flat=null;save();toast("Quick Replace: next best matches ready","good");draw();window.scrollTo({top:0,behavior:"smooth"})}}
+ else if(st.left.length){B.innerHTML='<div class="banner">⚡ Your flatmate left. Your replacement list is already ranked below. <button class="btn sm alt" id="rs">Reset demo</button></div>';
+  $("rs").onclick=function(){st={flat:null,left:[]};save();draw()}}
+ else B.innerHTML="";
+ if(!list.length){$("list").innerHTML='<div class="card">No one matches right now. Untick a must-match filter and try again.</div>';return}
+ $("list").innerHTML=list.slice(0,8).map(function(x,i){
+  var col=x.score>=75?"var(--ok)":x.score>=50?"var(--mid)":"var(--bad)";
+  var chips=Object.keys(N).map(function(k){var s=x.parts[k];return '<span class="chip '+(s===1?"ok":s>0?"mid":"bad")+'">'+(s===1?"✓":s>0?"~":"✗")+" "+N[k]+": "+esc(x[k])+"</span>"}).join("");
+  var tag=i===0?'<span class="badge">'+(st.left.length&&!st.flat?"Best replacement":"Top match")+"</span>":"";
+  return '<div class="card res"><div class="ring" style="--p:'+x.score+";--c:"+col+'"><span>'+x.score+'%</span></div><div class="info"><div class="av">'+esc(x.name.split(" ").map(function(w){return w[0]}).join("").slice(0,2))+"</div><b>"+esc(x.name)+"</b>"+tag+'<div class="sub" style="margin:0 0 6px">'+esc(x.job)+" · "+esc(x.field)+" · Age "+esc(x.age)+"</div>"+chips+"</div>"+(st.flat?"":'<button class="btn sm pick" data-k="'+esc(key(x))+'">Choose as flatmate</button>')+"</div>"}).join("");
+ [].forEach.call(document.querySelectorAll(".pick"),function(b){b.onclick=function(){st.flat=b.getAttribute("data-k");save();toast("Flatmate chosen!","good");draw()}})}
+[].forEach.call(document.querySelectorAll("input[type=checkbox]"),function(c){c.onchange=fetchMatches});
+fetchMatches();
+</script></body></html>

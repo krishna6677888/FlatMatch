@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlatMatch – Account</title><link rel="stylesheet" href="style.css"></head><body>
+<div id="nav"></div>
+<div class="wrap" style="max-width:640px;margin-top:30px">
+ <div id="authBox" class="card">
+  <div class="tabs"><button class="btn" id="tSign">Sign up</button><button class="btn alt" id="tLog">Log in</button></div>
+  <div id="fSign"><label class="f">Full name</label><input type="text" id="sn"><label class="f">Email</label><input type="email" id="se">
+   <label class="f">Password (6+ characters)</label><input type="password" id="sp"><p><button class="btn" id="bSign">Create account</button></p></div>
+  <div id="fLog" style="display:none"><label class="f">Email</label><input type="email" id="le"><label class="f">Password</label><input type="password" id="lp">
+   <p><button class="btn" id="bLog">Log in</button></p></div>
+ </div>
+ <div id="profBox" class="card" style="display:none">
+  <h3 style="margin-top:0;color:var(--mar)">My profile</h3><p class="sub" id="hi">Tell us about your habits.</p>
+  <div class="two">
+   <div><label class="f">Drinking</label><select id="drink"><option>Never</option><option>Occasionally</option><option>Drinks</option></select></div>
+   <div><label class="f">Smoking</label><select id="smoke"><option>Non-smoker</option><option>Occasionally</option><option>Smoker</option></select></div>
+   <div><label class="f">Food</label><select id="diet"><option>Vegetarian</option><option>Non-vegetarian</option><option>Vegan</option><option>No preference</option></select></div>
+   <div><label class="f">Age group</label><select id="age"><option>18-22</option><option>23-27</option><option>28-35</option><option>35+</option></select></div>
+   <div><label class="f">Job category</label><select id="job"><option>Student</option><option>Private job</option><option>Government</option><option>Business</option><option>Freelancer</option></select></div>
+   <div><label class="f">Field of work</label><select id="field"><option>IT</option><option>Healthcare</option><option>Education</option><option>Finance</option><option>Design</option><option>Engineering</option></select></div>
+  </div>
+  <p><button class="btn" id="bSave">Save profile</button> <a class="btn alt" href="match.html" id="toM" style="display:none">Find my matches →</a></p>
+ </div>
+</div>
+<script src="nav.js"></script>
+<script>
+function $(i){return document.getElementById(i)}
+var K=["drink","smoke","diet","age","job","field"];
+function tab(s){$("fSign").style.display=s?"":"none";$("fLog").style.display=s?"none":"";$("tSign").className="btn"+(s?"":" alt");$("tLog").className="btn"+(s?" alt":"")}
+$("tSign").onclick=function(){tab(true)};$("tLog").onclick=function(){tab(false)};
+async function go(kind){
+ var b=kind==="signup"?{name:$("sn").value,email:$("se").value,password:$("sp").value}:{email:$("le").value,password:$("lp").value};
+ try{var r=await fetch("/api/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});var d=await r.json();
+  if(!r.ok)return toast(d.error||"Error","err");
+  localStorage.setItem("fm_token",d.token);toast("Welcome to FlatMatch!","good");setTimeout(function(){location.reload()},700)}
+ catch(e){toast("Cannot reach the server","err")}}
+$("bSign").onclick=function(){go("signup")};$("bLog").onclick=function(){go("login")};
+async function load(){
+ var t=localStorage.getItem("fm_token");if(!t)return;
+ var r=await fetch("/api/me",{headers:{Authorization:"Bearer "+t}});
+ if(!r.ok){localStorage.removeItem("fm_token");return}
+ var u=await r.json();$("authBox").style.display="none";$("profBox").style.display="";
+ $("hi").textContent="Hi "+u.name+"! Fill in your habits so we can find your matches.";
+ K.forEach(function(k){if(u[k])$(k).value=u[k]});if(u.drink)$("toM").style.display=""}
+$("bSave").onclick=async function(){
+ var b={};K.forEach(function(k){b[k]=$(k).value});
+ var r=await fetch("/api/me",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+localStorage.getItem("fm_token")},body:JSON.stringify(b)});
+ if(r.ok){toast("Profile saved!","good");$("toM").style.display=""}else toast("Could not save","err")};
+load();
+</script></body></html>
